@@ -12,17 +12,33 @@ if [[ -z "$1" || ! -d "$1" ]]; then
 	exit 1
 fi
 
+symlink_check() {
+	local link="$1"
+	
+	[[ ! -L "$link" ]] && return 1
+	
+	if ! readlink -f "$link" >/dev/null 2>&1; then
+		return 0
+	fi
+	
+	return 1
+}
+
 check_links() {
 	local dir="$1"
 	
 	for entry in "$dir"/*; do
+		[[ ! -e "$entry" && ! -L "$entry" ]] && continue
+		
 		if [[ -L "$entry" ]]; then
-			target=$(readlink "$entry")
-			if [[ ! -e "$entry" ]]; then
-				echo "Broken symlink: $entry -> $target"
-			elif [[ -d "$entry" && "$follow_symlinks" == true ]]; then
-				check_links "$entry"
+			if symlink_check "$entry"; then
+				echo "Broken symlink: $entry -> $(readlink "$entry")"
+			else
+				if [[ "$follow_symlinks" == true && -d "$entry" ]]; then
+					check_links "$entry"
+				fi
 			fi
+					
 		elif [[ -d "$entry" && ! -L "$entry" ]]; then
 			check_links "$entry"
 		fi
